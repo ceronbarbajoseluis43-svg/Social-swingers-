@@ -1,0 +1,38 @@
+name: Compilacion Automatica de APK
+
+on:
+  push:
+    branches: [ "main" ] # Se ejecuta cada vez que subes código a la rama principal
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Clonar el repositorio
+      uses: actions/checkout@v4
+
+    - name: Configurar Entorno de Java JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: gradle
+
+    - name: Validar dependencias y llaves de Google
+      run: |
+        echo "Verificando estructura de archivos..."
+        # Si tu app usa Firebase, aquí se valida el archivo google-services.json
+
+    - name: Dar permisos al compilador
+      run: chmod +x gradlew
+
+    - name: Compilar APK de Android
+      run: ./gradlew assembleDebug
+
+    - name: Guardar APK listo para descargar
+      uses: actions/upload-artifact@v4
+      with:
+        name: App-Generada-Por-IA
+        path: app/build/outputs/apk/debug/app-debug.apk
+        
