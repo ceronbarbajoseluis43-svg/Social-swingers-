@@ -10,6 +10,15 @@ Versión ampliada de la aplicación Android con:
 - Persistencia local Room para el contenido existente.
 - Control 18+ y modo discreto.
 
+## Tienda (marketplace)
+
+La app tiene tienda en la rama `store/marketplace-comision`. Lee `STORE_GUIDE.md`.
+
+- Otros venden y José se queda el 20% de comisión; el vendedor se queda el 80%.
+- Los productos del dueño (José) no pagan comisión: el 100% es para José.
+- El cobro real es por Stripe Connect, en su página segura. Por defecto la app usa DemoCheckout (simulado, no cobra).
+- Publicación elegida: APKPure (gratis). Google Play no es gratis (25 dólares) y es estricto con apps para adultos.
+
 ## Antes de compilar
 Lee `FIREBASE_SETUP.md`. Debes crear tu proyecto Firebase y colocar el archivo real `app/google-services.json`.
 
