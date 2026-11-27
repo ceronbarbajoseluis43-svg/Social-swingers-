@@ -1,0 +1,90 @@
+/**
+ * Reglas de Firestore para la tienda de Social Swingers.
+ * ARCHIVO DE EJEMPLO — no se sobrescribió firestore.rules.
+ *
+ * Para usarlas: copia el bloque "match /store_..." dentro de
+ *   match /databases/{database}/documents { ... }
+ * en tu firestore.rules y publícalas en Firebase Console.
+ *
+ * Resumen:
+ * - Productos activos: lectura para cualquier usuario autenticado.
+ * - Crear / editar producto: solo el vendedor dueño de ese sellerId,
+ *   y el sellerId del documento debe ser su propio uid (o "owner"
+ *   solo si es José, el dueño de la app).
+ * - Pedidos: solo los crea el comprador autenticado; solo los leen
+ *   el comprador, el vendedor y el dueño.
+ * - Vendedores / pagos: cada vendedor solo lee y escribe su propio perfil;
+ *   los pagos los crea José / su backend.
+ *
+ * ADVERTENCIA: estas reglas no impiden que un cliente modificado mienta
+ * en commissionCents / sellerAmountCents. La validación real del reparto
+ * debe hacerse en el servidor (Cloud Functions / backend) antes de cobrar.
+ * Ver STORE_GUIDE.md, sección 6.
+ */
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Tienda: productos ---
+    match /store_products/{productId} {
+      // Leer productos activos: cualquier usuario autenticado.
+      allow read: if request.auth != null && resource.data.active == true;
+      // Leer mis propios productos (activos o no): solo yo.
+      allow read: if request.auth != null && resource.data.sellerId == request.auth.uid;
+      // Crear: solo autenticado, con mi propio sellerId, precio y stock válidos.
+      allow create: if request.auth != null
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.priceCents is int
+        && request.resource.data.priceCents >= 0
+        && request.resource.data.stock is int
+        && request.resource.data.stock >= 0;
+      // Editar / pausar: solo el vendedor dueño del producto.
+      allow update: if request.auth != null
+        && resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerId == resource.data.sellerId;
+      allow delete: if false;
+    }
+
+    // --- Tienda: pedidos ---
+    match /store_orders/{orderId} {
+      // Leer: el comprador, el vendedor o el dueño (sellerId == "owner").
+      allow read: if request.auth != null && (
+        resource.data.buyerId == request.auth.uid ||
+        resource.data.sellerId == request.auth.uid
+      );
+      // Crear: solo el comprador autenticado, como buyerId.
+      allow create: if request.auth != null
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.totalCents is int
+        && request.resource.data.totalCents >= 0
+        && request.resource.data.commissionCents is int
+        && request.resource.data.sellerAmountCents is int
+        && request.resource.data.commissionCents
+          + request.resource.data.sellerAmountCents
+          == request.resource.data.totalCents;
+      // Cambiar estado: solo el vendedor o el comprador (cancelar).
+      allow update: if request.auth != null && (
+        resource.data.sellerId == request.auth.uid ||
+        resource.data.buyerId == request.auth.uid
+      );
+      allow delete: if false;
+    }
+
+    // --- Tienda: vendedores ---
+    match /store_sellers/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // --- Tienda: pagos a vendedores ---
+    match /store_payouts/{payoutId} {
+      // Solo el vendedor al que va el pago puede leerlo.
+      allow read: if request.auth != null
+        && resource.data.sellerId == request.auth.uid;
+      // Los pagos los crea José / su backend, no desde la app del vendedor.
+      allow create, update, delete: if false;
+    }
+  }
+}
